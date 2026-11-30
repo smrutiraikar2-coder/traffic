@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Emergency Vehicle Traffic Helper — Junction J-01</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="top-header">
+      <div>
+        <h1>Emergency Vehicle Traffic Helper</h1>
+        <p class="subtitle">
+          A smart-city prototype showing how a traffic signal could give safe priority to an approaching emergency vehicle, with live distance tracking, signal control and audio alerts.
+        </p>
+        <p class="disclaimer">
+          Educational demo: all vehicle movement, GPS data and signal changes are simulated. It does not detect real vehicles, read real GPS or control real traffic signals. Always follow actual road signals and traffic rules.
+        </p>
+      </div>
+      <div class="header-badges">
+        <span class="pill pill-muted">SIMULATION ONLY</span>
+        <span class="pill pill-live" id="headerSimBadge">READY</span>
+      </div>
+    </header>
+
+    <!-- Status Banner -->
+    <section class="status-banner state-ready" id="statusBanner">
+      <div class="status-main">
+        <span class="status-dot" id="statusDot"></span>
+        <div>
+          <div class="status-title" id="statusTitle">SYSTEM READY — NORMAL TRAFFIC</div>
+          <div class="status-desc" id="statusDesc">Choose a vehicle, speed and starting distance, then press Start Simulation.</div>
+          <div class="status-driver-alert hidden" id="statusDriverAlert">Driver alert: Give way safely. Follow actual road signals and instructions.</div>
+        </div>
+      </div>
+      <div class="status-meta" id="statusRightMeta">JUNCTION J-01</div>
+    </section>
+
+    <!-- Main 2-Column Workspace -->
+    <main class="main-grid">
+      <!-- Left Column -->
+      <div class="left-col">
+        <!-- Live Road Simulation -->
+        <section class="card sim-card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <span class="live-indicator"></span>
+              <h2>LIVE ROAD SIMULATION · JUNCTION J-01</h2>
+            </div>
+            <div class="legend">
+              <span><i class="swatch swatch-route"></i> Emergency route</span>
+              <span><i class="swatch swatch-alert"></i> Alert zones</span>
+            </div>
+          </div>
+
+          <div class="canvas-wrapper">
+            <canvas id="roadCanvas" width="920" height="360"></canvas>
+
+            <!-- Start Overlay -->
+            <div class="start-overlay" id="startOverlay">
+              <div class="overlay-title">Ready to simulate</div>
+              <div class="overlay-sub">Press start to send the ambulance towards junction J-01. Sound starts only after you press start.</div>
+              <button type="button" class="btn btn-primary" id="overlayStartBtn">▶ START SIMULATION</button>
+            </div>
+
+            <!-- Completion Overlay -->
+            <div class="complete-overlay hidden" id="completeOverlay">
+              <div class="complete-badge">✓</div>
+              <div class="complete-title">Simulation complete</div>
+              <div class="complete-sub" id="completeSub">Ambulance cleared junction J-01. Normal traffic resumed.</div>
+              <div class="stats-row">
+                <div class="stat-box">
+                  <div class="stat-label">TRIP TIME</div>
+                  <div class="stat-value" id="statTripTime">0 s</div>
+                </div>
+                <div class="stat-box">
+                  <div class="stat-label">PRIORITY HELD</div>
+                  <div class="stat-value" id="statPriorityHeld">0 s</div>
+                </div>
+                <div class="stat-box">
+                  <div class="stat-label">WAITED AT SIGNAL</div>
+                  <div class="stat-value" id="statWaited">0 s</div>
+                </div>
+                <div class="stat-box">
+                  <div class="stat-label">ALERTS</div>
+                  <div class="stat-value" id="statAlerts">0</div>
+                </div>
+              </div>
+              <div class="complete-actions">
+                <button type="button" class="btn btn-primary" id="runAgainBtn">↻ RUN AGAIN</button>
+                <button type="button" class="btn btn-ghost" id="resetFromCompleteBtn">Reset</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Stage Strip -->
+          <div class="stage-strip" id="stageStrip">
+            <div class="stage-item active" data-stage="0">
+              <div class="stage-name">Stage 0</div>
+              <div class="stage-range">&gt; 500 m · Normal</div>
+            </div>
+            <div class="stage-item" data-stage="1">
+              <div class="stage-name">Stage 1</div>
+              <div class="stage-range">≤ 500 m · Detected</div>
+            </div>
+            <div class="stage-item" data-stage="2">
+              <div class="stage-name">Stage 2</div>
+              <div class="stage-range">≤ 250 m · Approaching</div>
+            </div>
+            <div class="stage-item" data-stage="3">
+              <div class="stage-name">Stage 3</div>
+              <div class="stage-range">≤ 50 m · At junction</div>
+            </div>
+            <div class="stage-item" data-stage="4">
+              <div class="stage-name">Cleared</div>
+              <div class="stage-range">Normal resumed</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Vehicle Status & Signal Strip -->
+        <section class="telemetry-grid">
+          <div class="card mini-card">
+            <div class="mini-label">VEHICLE STATUS</div>
+            <div class="mini-value" id="vehStatusText">Standing by</div>
+            <div class="mini-sub" id="vehStatusSub">Ambulance</div>
+          </div>
+          <div class="card mini-card">
+            <div class="mini-label">DISTANCE</div>
+            <div class="mini-value" id="distanceText">1000 m</div>
+            <div class="mini-sub" id="distanceSub">To junction J-01</div>
+          </div>
+          <div class="card mini-card">
+            <div class="mini-label">VEHICLE SPEED</div>
+            <div class="mini-value" id="speedReadout">0 km/h</div>
+            <div class="mini-sub" id="speedSub">Target 60 km/h · demo 2x+</div>
+          </div>
+          <div class="card mini-card">
+            <div class="mini-label">EST. ARRIVAL</div>
+            <div class="mini-value" id="etaText">1 min 00 s</div>
+            <div class="mini-sub" id="etaSub">Distance ÷ current speed</div>
+          </div>
+          <div class="card mini-card">
+            <div class="mini-label">TRAFFIC SIGNAL</div>
+            <div class="mini-value signal-green" id="signalText">MAIN GREEN</div>
+            <div class="mini-sub" id="signalSub">Normal cycle · cross red</div>
+          </div>
+          <div class="card mini-card">
+            <div class="mini-label">EMERGENCY STAGE</div>
+            <div class="mini-value" id="stageReadout">Stage 0</div>
+            <div class="mini-sub" id="stageReadoutSub">Normal traffic</div>
+          </div>
+        </section>
+
+        <!-- Sub-status Row -->
+        <section class="substatus-grid">
+          <div class="card sub-card">
+            <div class="mini-label">SIREN</div>
+            <div class="sub-val" id="sirenState">STANDBY</div>
+            <div class="mini-sub">Plays from Stage 2</div>
+          </div>
+          <div class="card sub-card">
+            <div class="mini-label">BUZZER</div>
+            <div class="sub-val" id="buzzerState">STANDBY</div>
+            <div class="mini-sub">Plays from Stage 2</div>
+          </div>
+          <div class="card sub-card">
+            <div class="mini-label">GPS SIMULATION</div>
+            <div class="sub-val" id="gpsState">IDLE</div>
+            <div class="mini-sub" id="gpsSub">Starts with the simulation</div>
+          </div>
+        </section>
+
+        <!-- Event History & GPS Telemetry -->
+        <section class="bottom-split">
+          <div class="card event-card">
+            <div class="card-header">
+              <h3>EVENT HISTORY <span class="count-badge" id="eventCount">1</span></h3>
+              <button type="button" class="btn-link" id="clearEventsBtn">Clear history</button>
+            </div>
+            <ul class="event-list" id="eventList"></ul>
+          </div>
+
+          <div class="card gps-card">
+            <div class="card-header">
+              <h3>GPS TELEMETRY</h3>
+              <span class="mono-tag">HAVERSINE</span>
+            </div>
+            <div class="gps-rows">
+              <div class="gps-row"><span>VEHICLE LAT</span><strong id="vehLat">12.971599</strong></div>
+              <div class="gps-row"><span>VEHICLE LNG</span><strong id="vehLng">77.585656</strong></div>
+              <div class="gps-row"><span>JUNCTION LAT</span><strong>12.971599</strong></div>
+              <div class="gps-row"><span>JUNCTION LNG</span><strong>77.594656</strong></div>
+              <div class="gps-row"><span>HAVERSINE DISTANCE</span><strong id="havDist">1000.0 m</strong></div>
+              <div class="gps-row"><span>BEARING</span><strong>EAST (090°)</strong></div>
+            </div>
+            <div class="formula-box">
+              <code>d = 2R · asin(√(sin²(Δφ/2) + cos(φ₁)cos(φ₂)sin²(Δλ/2)))</code>
+            </div>
+            <div class="gps-foot">Coordinates update automatically with the simulation.</div>
+          </div>
+        </section>
+
+        <!-- How the System Works & Project Limitations -->
+        <section class="info-grid">
+          <div class="card info-card">
+            <h3>How the system works</h3>
+            <ol class="info-list">
+              <li><strong>Simulated GPS:</strong> The vehicle's position is generated as latitude/longitude along a straight route to junction J-01.</li>
+              <li><strong>Haversine distance:</strong> Each frame the Haversine formula computes the distance in metres between the vehicle and the junction.</li>
+              <li><strong>Stage detection:</strong> ≤ 500 m detected, ≤ 250 m approaching, ≤ 50 m at junction. Each stage fires its alert once.</li>
+              <li><strong>Safe signal priority:</strong> The cross road always goes yellow and an all-red clearance before the main road turns green.</li>
+              <li><strong>Alerts:</strong> Siren, buzzer, voice announcements and pop-ups warn road users. Everything stops once the route is clear.</li>
+            </ol>
+          </div>
+
+          <div class="card info-card">
+            <h3>Project limitations</h3>
+            <ul class="info-list bullet-list">
+              <li>All vehicle movement, GPS coordinates and signal changes are simulated in your browser.</li>
+              <li>It does not connect to real ambulances, fire engines or police vehicles.</li>
+              <li>It does not receive real GPS data and is not connected to any traffic signal.</li>
+              <li>Distances use a straight route; real roads have turns, traffic and GPS error.</li>
+              <li>Signal timings are simplified demo values, not traffic engineering standards.</li>
+              <li>The siren is a synthesized sound effect; voice uses your browser's built-in speech.</li>
+              <li>Always follow actual road signals, emergency vehicles and traffic rules.</li>
+            </ul>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Column -->
+      <aside class="right-col">
+        <!-- Toast Stack -->
+        <div class="toast-stack" id="toastStack"></div>
+
+        <!-- Control Panel -->
+        <section class="card control-card">
+          <h3>CONTROL PANEL</h3>
+          <div class="btn-stack">
+            <button type="button" class="btn btn-primary" id="startBtn">▶ START SIMULATION</button>
+            <div class="btn-row">
+              <button type="button" class="btn btn-warn" id="pauseBtn" disabled>❚❚ PAUSE</button>
+              <button type="button" class="btn btn-success" id="resumeBtn" disabled>▶ RESUME</button>
+            </div>
+            <button type="button" class="btn btn-danger" id="resetBtn">↻ RESET SIMULATION</button>
+          </div>
+
+          <div class="field-group">
+            <label for="vehicleSelect">EMERGENCY VEHICLE</label>
+            <select id="vehicleSelect">
+              <option value="Ambulance" selected>Ambulance</option>
+              <option value="Fire Engine">Fire Engine</option>
+              <option value="Police Interceptor">Police Interceptor</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <div class="field-top">
+              <label for="speedRange">SPEED</label>
+              <span class="field-val" id="speedVal">60 km/h</span>
+            </div>
+            <input type="range" id="speedRange" min="30" max="100" step="5" value="60" />
+          </div>
+
+          <div class="field-group">
+            <div class="field-top">
+              <label for="distanceRange">START DISTANCE</label>
+              <span class="field-val" id="distanceVal">1000 m</span>
+            </div>
+            <input type="range" id="distanceRange" min="500" max="1500" step="50" value="1000" />
+          </div>
+
+          <div class="field-group">
+            <div class="field-top">
+              <label for="demoScaleRange">DEMO SPEED (TIME SCALE)</label>
+              <span class="field-val" id="demoScaleVal">2x+ faster</span>
+            </div>
+            <input type="range" id="demoScaleRange" min="1" max="5" step="0.5" value="2.5" />
+          </div>
+
+          <p class="helper-note">Vehicle and start distance unlock after Reset.</p>
+        </section>
+
+        <!-- Emergency Helper Card -->
+        <section class="card helper-badge-card">
+          <div class="helper-badge-left">
+            <span class="helper-dot" id="helperDot"></span>
+            <div>
+              <div class="helper-badge-title">Emergency helper</div>
+              <div class="helper-badge-sub" id="helperBadgeSub">Detector, signal priority and sound</div>
+            </div>
+          </div>
+          <span class="helper-status-pill" id="helperStatusPill">ON</span>
+        </section>
+
+        <!-- Sound & Alerts -->
+        <section class="card sound-card">
+          <h3>SOUND &amp; ALERTS</h3>
+
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-title">Master sound</div>
+              <div class="toggle-sub">Enables audio after user interaction</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="masterSoundToggle" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-title">Siren</div>
+              <div class="toggle-sub">Synthesized emergency tone</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="sirenToggle" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-title">Buzzer &amp; beeps</div>
+              <div class="toggle-sub">Stage &amp; warning beeps</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="buzzerToggle" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-title">Voice announcements</div>
+              <div class="toggle-sub">Browser speech synthesis</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="voiceToggle" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="field-group compact-top">
+            <div class="field-top">
+              <label for="volumeRange">Volume</label>
+              <span class="field-val" id="volumeVal">70%</span>
+            </div>
+            <input type="range" id="volumeRange" min="0" max="100" step="5" value="70" />
+          </div>
+
+          <p class="helper-note">
+            Browsers block sound until you press Start or switch sound on.
+          </p>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="app-footer">
+      <span>Emergency Vehicle Traffic Helper · First-year engineering project prototype · Simulation for educational use only</span>
+    </footer>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
